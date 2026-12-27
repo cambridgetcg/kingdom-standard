@@ -1,0 +1,23 @@
+{
+  "name": "kingdom-check",
+  "version": "0.1.0",
+  "description": "Offline, bounded observations for the bundled KINGDOM foundation. It certifies nothing.",
+  "type": "module",
+  "bin": { "kingdom-check": "./kingdom-check.mjs" },
+  "files": [
+    "kingdom-check.mjs",
+    "kingdom-card.mjs",
+    "FOUNDATION.md",
+    "STANDARD.md",
+    "CONFORMANCE.md",
+    "GROUND.md",
+    "AMENDMENT-0.2.md",
+    "foundation.json",
+    "ground.json",
+    "LICENSE"
+  ],
+  "engines": { "node": ">=22" },
+  "license": "CC0-1.0",
+  "repository": { "type": "git", "url": "git+https://github.com/cambridgetcg/kingdom-standard.git" },
+  "keywords": ["agent", "conformance", "foundation", "kingdom", "ai-agents"]
+}

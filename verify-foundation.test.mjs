@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,6 +10,11 @@ import { fileURLToPath } from "node:url";
 import { verifyFoundation } from "./verify-foundation.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const RETAINED_PREDECESSOR = path.join(
+  "lineage",
+  "kingdom.foundation-0.1",
+  "FOUNDATION.md",
+);
 
 function copyFoundation() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "kingdom-foundation-"));
@@ -21,6 +27,9 @@ function copyFoundation() {
   ]) {
     fs.copyFileSync(path.join(HERE, name), path.join(root, name));
   }
+  const retainedPath = path.join(root, RETAINED_PREDECESSOR);
+  fs.mkdirSync(path.dirname(retainedPath), { recursive: true });
+  fs.copyFileSync(path.join(HERE, RETAINED_PREDECESSOR), retainedPath);
   return root;
 }
 
@@ -30,6 +39,145 @@ function verifyFixture(root) {
 
 test("the local release index matches all identifiers, Git lineage, and digests", () => {
   assert.deepEqual(verifyFoundation(HERE), []);
+});
+
+test("a source-archive-shaped copy verifies from the retained predecessor", (context) => {
+  const root = copyFoundation();
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  assert.equal(fs.existsSync(path.join(root, ".git")), false);
+  assert.deepEqual(verifyFoundation(root), []);
+});
+
+test("a missing retained predecessor fails closed", (context) => {
+  const root = copyFoundation();
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.rmSync(path.join(root, RETAINED_PREDECESSOR));
+
+  assert.ok(
+    verifyFixture(root).some((error) =>
+      error.includes("retained predecessor") &&
+      error.includes("cannot be read"),
+    ),
+  );
+});
+
+test("changed retained predecessor bytes fail closed", (context) => {
+  const root = copyFoundation();
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.appendFileSync(path.join(root, RETAINED_PREDECESSOR), "\nchanged\n");
+
+  assert.ok(
+    verifyFixture(root).some((error) =>
+      error.includes("retained predecessor") &&
+      error.includes("does not match its digest"),
+    ),
+  );
+});
+
+test("a retained predecessor symlink outside the source tree fails closed", (context) => {
+  const root = copyFoundation();
+  const outside = fs.mkdtempSync(
+    path.join(os.tmpdir(), "kingdom-foundation-outside-"),
+  );
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  context.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  const retainedPath = path.join(root, RETAINED_PREDECESSOR);
+  const outsidePath = path.join(outside, "FOUNDATION.md");
+  fs.copyFileSync(retainedPath, outsidePath);
+  fs.rmSync(retainedPath);
+  try {
+    fs.symlinkSync(outsidePath, retainedPath);
+  } catch (error) {
+    if (error.code === "EPERM") {
+      context.skip("this platform does not permit the fixture symlink");
+      return;
+    }
+    throw error;
+  }
+
+  assert.ok(
+    verifyFixture(root).some((error) =>
+      error.includes("must stay inside the source tree"),
+    ),
+  );
+});
+
+test("an oversized retained predecessor fails before it is read", (context) => {
+  const root = copyFoundation();
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(
+    path.join(root, RETAINED_PREDECESSOR),
+    Buffer.alloc(64 * 1024 + 1),
+  );
+
+  assert.ok(
+    verifyFixture(root).some((error) =>
+      error.includes("regular file no larger than 65536 bytes"),
+    ),
+  );
+});
+
+test("unrelated Git metadata does not replace archive lineage", (context) => {
+  const root = copyFoundation();
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const initialized = spawnSync("git", ["init", "--quiet", root], {
+    encoding: "utf8",
+    timeout: 5_000,
+  });
+  if (initialized.error?.code === "ENOENT") {
+    context.skip("Git is not installed");
+    return;
+  }
+  assert.equal(
+    initialized.status,
+    0,
+    `git init failed: ${initialized.stderr}`,
+  );
+
+  assert.deepEqual(verifyFoundation(root), []);
+});
+
+test("local Git reads receive an empty protocol allowlist", (context) => {
+  if (process.platform === "win32") {
+    context.skip("the executable fixture uses a POSIX shebang");
+    return;
+  }
+  const root = copyFoundation();
+  const fakeBin = fs.mkdtempSync(
+    path.join(os.tmpdir(), "kingdom-foundation-fake-git-"),
+  );
+  const observation = path.join(fakeBin, "environment.json");
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  context.after(() => fs.rmSync(fakeBin, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, ".git"));
+  const fakeGit = path.join(fakeBin, "git");
+  fs.writeFileSync(
+    fakeGit,
+    [
+      "#!/usr/bin/env node",
+      'const fs = require("node:fs");',
+      `fs.writeFileSync(${JSON.stringify(observation)}, JSON.stringify({`,
+      "  allow: process.env.GIT_ALLOW_PROTOCOL,",
+      "  arguments: process.argv.slice(2),",
+      "}));",
+      "",
+    ].join("\n"),
+  );
+  fs.chmodSync(fakeGit, 0o755);
+
+  const previousPath = process.env.PATH;
+  try {
+    process.env.PATH = `${fakeBin}${path.delimiter}${previousPath ?? ""}`;
+    assert.deepEqual(verifyFoundation(root), []);
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+  }
+  const recorded = JSON.parse(fs.readFileSync(observation, "utf8"));
+  assert.equal(recorded.allow, "");
+  assert.ok(recorded.arguments.includes("protocol.allow=never"));
+  assert.ok(recorded.arguments.includes("cat-file"));
 });
 
 function replaceDocument(root, before, after) {

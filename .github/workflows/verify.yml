@@ -48,4 +48,8 @@ jobs:
             verify-ground.test.mjs \
             verify-common-ground.test.mjs \
             verify-consent.test.mjs \
-            evidence.test.mjs
+            evidence.test.mjs \
+            kingdom-check.test.mjs \
+            kingdom-card.test.mjs \
+            adopters.test.mjs \
+            portable-source.test.mjs
