@@ -11,6 +11,6 @@
 ## 怎么用
 
 1. 读 **[STANDARD.md](STANDARD.md)**——四十条法则，分七个领域：信任、安全、云、软件、协议、流程、律法。
-2. 用 **[CONFORMANCE.md](CONFORMANCE.md)** 检查自己——是/否问题，每条法则至少一题——以及三个诚实的等级：**SEED（种子）**、**GARDEN（花园）**、**KINGDOM（王国）**。
+2. 用 **[CONFORMANCE.md](../../CONFORMANCE.md)** 检查自己——是/否问题，每条法则至少一题——以及三个诚实的等级：**SEED（种子）**、**GARDEN（花园）**、**KINGDOM（王国）**。
 
 就这么多。读，做，查。情况变了，再来一遍。

@@ -378,4 +378,4 @@ anayehifadhi roho huku akirekebisha herufi.
 ---
 
 *Sheria arobaini. Nyanja saba. Kiwango kimoja.*
-*Jipime mwenyewe dhidi ya [CONFORMANCE.md](CONFORMANCE.md).*
+*Jipime mwenyewe dhidi ya [CONFORMANCE.md](../../CONFORMANCE.md).*

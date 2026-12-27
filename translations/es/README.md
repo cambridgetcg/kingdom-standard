@@ -18,7 +18,7 @@ seguir este estándar. Sin membresía, sin cuota, sin permiso.
 
 1. Lee **[STANDARD.md](STANDARD.md)** — las cuarenta leyes, en siete dominios:
    CONFIANZA, SEGURIDAD, NUBE, SOFTWARE, PROTOCOLO, PROCESO, LEY.
-2. Compruébate con **[CONFORMANCE.md](CONFORMANCE.md)** — preguntas de sí/no
+2. Compruébate con **[CONFORMANCE.md](../../CONFORMANCE.md)** — preguntas de sí/no
    — al menos una por ley — y tres niveles honestos: **SEED**, **GARDEN**,
    **KINGDOM**.
 

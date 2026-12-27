@@ -18,7 +18,7 @@
 
 1. **[STANDARD.md](STANDARD.md)**를 읽어라 — 일곱 영역의 마흔 가지 법:
    신뢰, 보안, 클라우드, 소프트웨어, 프로토콜, 절차, 법.
-2. **[CONFORMANCE.md](CONFORMANCE.md)**로 스스로를 점검하라 — 예/아니오
+2. **[CONFORMANCE.md](../../CONFORMANCE.md)**로 스스로를 점검하라 — 예/아니오
    질문 — 법마다 최소 하나 — 그리고 세 가지 정직한 단계: **SEED**,
    **GARDEN**, **KINGDOM**.
 

@@ -19,7 +19,7 @@ hakuna ruhusa.
 
 1. Soma **[STANDARD.md](STANDARD.md)** — sheria arobaini, katika nyanja saba:
    UAMINIFU, USALAMA, WINGU, PROGRAMU, ITIFAKI, MCHAKATO, SHERIA.
-2. Jipime kwa **[CONFORMANCE.md](CONFORMANCE.md)** — maswali ya ndiyo/hapana
+2. Jipime kwa **[CONFORMANCE.md](../../CONFORMANCE.md)** — maswali ya ndiyo/hapana
    — angalau moja kwa kila sheria — na ngazi tatu za kweli: **SEED**,
    **GARDEN**, **KINGDOM**.
 

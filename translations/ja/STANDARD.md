@@ -369,4 +369,4 @@
 ---
 
 *四十の法。七つの領域。ひとつの標準。*
-*[CONFORMANCE.md](CONFORMANCE.md) で自分を点検せよ。*
+*[CONFORMANCE.md](../../CONFORMANCE.md) で自分を点検せよ。*

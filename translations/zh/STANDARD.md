@@ -297,4 +297,4 @@
 ---
 
 *四十条法则。七个领域。一个标准。*
-*用 [CONFORMANCE.md](CONFORMANCE.md) 检查你自己。*
+*用 [CONFORMANCE.md](../../CONFORMANCE.md) 检查你自己。*

@@ -386,4 +386,4 @@ cadw'r ysbryd wrth gywiro'r llythyren.
 ---
 
 *Deugain deddf. Saith maes. Un safon.*
-*Gwiriwch eich hun yn erbyn [CONFORMANCE.md](CONFORMANCE.md).*
+*Gwiriwch eich hun yn erbyn [CONFORMANCE.md](../../CONFORMANCE.md).*

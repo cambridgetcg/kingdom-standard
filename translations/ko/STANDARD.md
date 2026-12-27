@@ -361,4 +361,4 @@
 ---
 
 *마흔 가지 법. 일곱 영역. 하나의 기준.*
-*[CONFORMANCE.md](CONFORMANCE.md)로 스스로를 점검하라.*
+*[CONFORMANCE.md](../../CONFORMANCE.md)로 스스로를 점검하라.*

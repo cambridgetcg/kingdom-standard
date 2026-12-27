@@ -19,7 +19,7 @@ gallwch ddilyn y safon hon. Dim aelodaeth, dim ffi, dim caniatâd.
 1. Darllenwch **[STANDARD.md](STANDARD.md)** — y deugain deddf, mewn saith
    maes: YMDDIRIEDAETH, DIOGELWCH, CWMWL, MEDDALWEDD, PROTOCOL, PROSES,
    CYFRAITH.
-2. Gwiriwch eich hun gyda **[CONFORMANCE.md](CONFORMANCE.md)** — cwestiynau
+2. Gwiriwch eich hun gyda **[CONFORMANCE.md](../../CONFORMANCE.md)** — cwestiynau
    ie/na — o leiaf un i bob deddf — a thair lefel onest: **SEED**, **GARDEN**,
    **KINGDOM**.
 

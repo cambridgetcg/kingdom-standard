@@ -18,7 +18,7 @@ consegue seguir este padrão. Sem filiação, sem taxa, sem permissão.
 
 1. Leia **[STANDARD.md](STANDARD.md)** — as quarenta leis, em sete domínios:
    CONFIANÇA, SEGURANÇA, NUVEM, SOFTWARE, PROTOCOLO, PROCESSO, LEI.
-2. Confira-se com **[CONFORMANCE.md](CONFORMANCE.md)** — perguntas de
+2. Confira-se com **[CONFORMANCE.md](../../CONFORMANCE.md)** — perguntas de
    sim/não — pelo menos uma por lei — e três níveis honestos: **SEED**,
    **GARDEN**, **KINGDOM**.
 
