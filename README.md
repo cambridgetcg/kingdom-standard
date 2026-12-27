@@ -4,6 +4,12 @@
 laws for building software and agent systems that can be trusted — distilled
 from a working kingdom, then kept honest by checks that can fail.
 
+**Package boundary:** the package archive is a portable checker plus readable
+standard documents. Repository verification commands, the evidence reader,
+tests, history, translations, and contribution files belong to the full source
+checkout and are not package commands. The archive does not claim to reproduce
+or verify that wider repository.
+
 ## Who it's for
 
 Humans and agents, equally. A solo developer, a child writing a first program,
@@ -22,9 +28,9 @@ no permission.
    **KINGDOM**.
 4. Pin `kingdom.foundation/0.2` and `kingdom.standard/1.0` in the project's
    `kingdom.yaml` when making a public conformance claim.
-5. Run `node verify-foundation.mjs` and
-   `node --test verify-foundation.test.mjs` to check that the release
-   identifiers, boundaries, lineage receipt, and pinned document digests match.
+5. Run `node verify-foundation.mjs` and `node --test` to check that the release
+   identifiers, boundaries, lineage receipt, pinned document digests, and
+   documented command-line tools match.
 
 That's it. Read, do, check. Repeat when things change.
 
@@ -64,6 +70,52 @@ checker returns only `READY_FOR_EXTERNAL_CHECKS`, never execution authority.
 The release uses no Zerone block space and installs no AgentTool runtime gate.
 Check the pinned index and 56 synthetic hostile vectors with
 `node verify-consent.mjs` and `node --test verify-consent.test.mjs`.
+
+## A bounded offline check
+
+From this repository:
+
+```sh
+node kingdom-check.mjs --json .
+```
+
+The package manifest exposes the same file as a `kingdom-check` binary:
+
+```sh
+kingdom-check --json .
+```
+
+This repository does not by itself establish that a package-registry release
+exists. Use the binary only from an archive and version you independently
+chose. A package runner may contact a registry or use its own cache to acquire
+that archive. Once the package bytes are present, the checker logic uses no
+network API and requires no network. It opens no selected-project path for
+writing, loads or invokes no code discovered through the selected project, and
+runs no Git command. It emits only to inherited output streams. Caller-chosen
+filesystem and output backing, package launchers, Node runtime preloads, and
+runtime coverage output are outside that boundary. The checker verifies the
+exact foundation bytes bundled beside it, then observes only five bounded file
+signals: the exact foundation declaration, named brake markers, a licence-like
+root file, named security-reporting files, and regular GitHub workflow files.
+It requires Node.js 22 or newer.
+
+The words matter: an artifact is `DECLARED`, `OBSERVED`, `NOT_OBSERVED`, or
+`UNKNOWN`. Presence never becomes proof that a brake works, a reporting route
+is answered, a workflow runs, a licence permits a use, or a project conforms.
+Missing declarations are not refusals. Linked, special, oversized, truncated,
+or detectably changing inputs stay unknown. The read is bounded and
+non-atomic; a hostile filesystem that changes between checks remains an
+explicit blind spot.
+
+The JSON contract is `kingdom.check-report/1` and contains no timestamp or
+local path, which makes private comparison easier. Exit 0 means the bounded
+report completed, including any `NOT_OBSERVED` artifacts; exit 1 means a
+non-`EPIPE` output stream failed and no complete report was delivered; exit 2
+is a usage or target error; exit 3 means package integrity or a bounded project
+observation is unknown. When a downstream reader closes its pipe (`EPIPE`),
+output stops quietly and the computed 0, 2, or 3 is preserved; that code does
+not prove complete delivery. **No exit code means conformance.** Run
+`node kingdom-check.mjs --help` for the exact command boundary.
 
 ## Looking at a project
 
@@ -177,6 +229,18 @@ The superseded `kingdom.foundation/0.1` remains exactly recoverable at commit
 `3fbc1818f54ac13d0e850e440eb0862f874ea30f`; its document filename, digest,
 commit, and immutable content URL are retained in `foundation.json`. A version
 pin therefore never changes meaning silently.
+
+The same predecessor bytes are retained inside this repository at
+[`lineage/kingdom.foundation-0.1/FOUNDATION.md`](lineage/kingdom.foundation-0.1/FOUNDATION.md).
+The verifier always checks that copy against the receipt's SHA-256 digest. In a
+full-history Git checkout it also checks the document stored at the named
+commit and requires both copies to agree. In a source archive, where `.git`
+history does not exist, the retained copy supplies the exact bytes named by
+the receipt instead. Shallow, partial, or unrelated Git metadata does not turn
+into a fetch: the extra Git check runs only when the exact commit, tree, and
+document blob are already present locally. Every Git read has a time and byte
+bound, and network protocols are disabled. The check uses no network access in
+either shape.
 
 ## Languages
 

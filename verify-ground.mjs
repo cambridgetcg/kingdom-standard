@@ -253,7 +253,21 @@ export function verifyGround(root = HERE) {
   return errors;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isDirectRun() {
+  if (!process.argv[1]) return false;
+  const invoked = path.resolve(process.argv[1]);
+  const modulePath = path.resolve(fileURLToPath(import.meta.url));
+  try {
+    return (
+      fs.realpathSync(invoked) ===
+      fs.realpathSync(modulePath)
+    );
+  } catch {
+    return invoked === modulePath;
+  }
+}
+
+if (isDirectRun()) {
   const errors = verifyGround();
   if (errors.length > 0) {
     for (const error of errors) process.stderr.write(`ground: ${error}\n`);

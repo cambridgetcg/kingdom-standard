@@ -24,6 +24,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
+import { parseKingdomCardAdopts } from "./kingdom-card.mjs";
+
 // ── Bounds. This tool obeys F7 as much as it reports on it. ────────────────
 export const DEFAULT_MAX_FILES = 2000;
 export const HARD_MAX_FILES = 10000;
@@ -922,120 +924,6 @@ export function scanHome(root) {
   };
 }
 
-const ADOPTION_ID_RE = /^[a-z0-9][a-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
-
-function validAdoptionIds(values) {
-  return (
-    values.length <= 64
-    && new Set(values).size === values.length
-    && values.every((value) => ADOPTION_ID_RE.test(value))
-  );
-}
-
-function valueWithoutComment(raw) {
-  let quote = null;
-  let escaped = false;
-  for (let at = 0; at < raw.length; at += 1) {
-    const character = raw[at];
-    if (quote === "\"") {
-      if (escaped) {
-        escaped = false;
-      } else if (character === "\\") {
-        escaped = true;
-      } else if (character === "\"") {
-        quote = null;
-      }
-      continue;
-    }
-    if (quote === "'") {
-      if (character === "'" && raw[at + 1] === "'") {
-        at += 1;
-      } else if (character === "'") {
-        quote = null;
-      }
-      continue;
-    }
-    if (character === "\"" || character === "'") {
-      quote = character;
-      continue;
-    }
-    if (
-      character === "#"
-      && (at === 0 || /\s/.test(raw[at - 1]))
-    ) {
-      return raw.slice(0, at).trimEnd();
-    }
-  }
-  return raw.trimEnd();
-}
-
-function supportedCardValue(raw) {
-  const value = valueWithoutComment(raw).trim();
-  if (value === "") return true;
-  if (value.startsWith("[")) {
-    return /^\[\s*(?:[A-Za-z0-9][A-Za-z0-9._/-]*(?:\s*,\s*[A-Za-z0-9][A-Za-z0-9._/-]*)*)?\s*\]$/.test(value);
-  }
-  if (value.startsWith("\"")) {
-    try {
-      return typeof JSON.parse(value) === "string";
-    } catch {
-      return false;
-    }
-  }
-  if (value.startsWith("'")) {
-    return /^'(?:[^']|'')*'$/.test(value);
-  }
-  return (
-    !/^[\]\{\},#&*!|>%@`"']/.test(value)
-    && !/^(?:-|\?|:)(?:\s|$)/.test(value)
-    && !/[\[\]\{\}]/.test(value)
-    && !/:\s/.test(value)
-    && !/:$/.test(value)
-  );
-}
-
-/**
- * Validate the whole card against the small syntax Kingdom cards use:
- * top-level keys, plain or quoted scalar values, simple flow lists, comments,
- * and the canonical two-space adoption block. This is deliberately narrower
- * than YAML; anything outside it stays unknown.
- */
-function usesSupportedCardSyntax(lines) {
-  const keys = new Set();
-  let adoptionBlock = false;
-  const adoptionItem = /^  - ([^\s#]+)(?: +(?:#.*)?)?$/;
-  for (const line of lines) {
-    if (/^\s*(?:#.*)?$/.test(line)) continue;
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(line)) {
-      return false;
-    }
-    if (/^\s/.test(line)) {
-      if (
-        adoptionBlock
-        && adoptionItem.test(line)
-        && ADOPTION_ID_RE.test(adoptionItem.exec(line)[1])
-      ) {
-        continue;
-      }
-      return false;
-    }
-    adoptionBlock = false;
-    // YAML requires separation whitespace (or end-of-line) after a mapping
-    // colon. Without it, `key:value` is a plain scalar rather than a mapping.
-    const mapping =
-      /^([A-Za-z_][A-Za-z0-9_-]*) *:(?: +(.*))?$/.exec(line);
-    if (!mapping) return false;
-    const [, key, capturedValue] = mapping;
-    const rawValue = capturedValue ?? "";
-    if (keys.has(key) || !supportedCardValue(rawValue)) return false;
-    keys.add(key);
-    if (key === "adopts" && valueWithoutComment(rawValue).trim() === "") {
-      adoptionBlock = true;
-    }
-  }
-  return true;
-}
-
 function declarationObservation(present, state, adopts, inspectedBytes = 0) {
   return {
     present,
@@ -1045,7 +933,6 @@ function declarationObservation(present, state, adopts, inspectedBytes = 0) {
     maxBytes: MAX_DECLARATION_BYTES,
   };
 }
-
 /**
  * Read the small, canonical `adopts` subset used by Kingdom cards.
  *
@@ -1083,91 +970,13 @@ export function readDeclaration(root) {
     );
   }
 
-  let text;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(read.bytes);
-  } catch {
-    return declarationObservation(
-      true,
-      "invalid-utf8",
-      null,
-      read.inspectedBytes,
-    );
-  }
-
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  if (
-    text.includes("\t")
-    || lines.some((line) => /^(?:---|\.\.\.)\s*(?:#.*)?$/.test(line))
-    || !usesSupportedCardSyntax(lines)
-  ) {
-    return declarationObservation(
-      true,
-      "unparsed",
-      null,
-      read.inspectedBytes,
-    );
-  }
-  const declarations = lines
-    .map((line, index) => ({ line, index }))
-    .filter(({ line }) => /^adopts *:(?: |$)/.test(line));
-  if (declarations.length === 0) {
-    return declarationObservation(
-      true,
-      "not-declared",
-      null,
-      read.inspectedBytes,
-    );
-  }
-  if (declarations.length !== 1) {
-    return declarationObservation(
-      true,
-      "unparsed",
-      null,
-      read.inspectedBytes,
-    );
-  }
-
-  const { line, index } = declarations[0];
-  const flow =
-    /^adopts *: +\[([^\]]*)\](?: +(?:#.*)?)?$/.exec(line);
-  if (flow) {
-    const adopts = flow[1].trim() === ""
-      ? []
-      : flow[1].split(",").map((entry) => entry.trim());
-    return validAdoptionIds(adopts)
-      ? declarationObservation(true, "parsed", adopts, read.inspectedBytes)
-      : declarationObservation(true, "unparsed", null, read.inspectedBytes);
-  }
-
-  if (!/^adopts *:(?: +#.*)? *$/.test(line)) {
-    return declarationObservation(
-      true,
-      "unparsed",
-      null,
-      read.inspectedBytes,
-    );
-  }
-  const adopts = [];
-  for (let at = index + 1; at < lines.length; at += 1) {
-    const candidate = lines[at];
-    if (/^\s*(?:#.*)?$/.test(candidate)) continue;
-    if (/^\S/.test(candidate)) break;
-    // `#` begins a YAML comment only after separation whitespace.
-    const item = /^  - ([^\s#]+)(?: +(?:#.*)?)?$/.exec(candidate);
-    if (!item) {
-      return declarationObservation(
-        true,
-        "unparsed",
-        null,
-        read.inspectedBytes,
-      );
-    }
-    adopts.push(item[1]);
-  }
-  return adopts.length > 0 && validAdoptionIds(adopts)
-    ? declarationObservation(true, "parsed", adopts, read.inspectedBytes)
-    : declarationObservation(true, "unparsed", null, read.inspectedBytes);
+  const parsed = parseKingdomCardAdopts(read.bytes);
+  return declarationObservation(
+    true,
+    parsed.state,
+    parsed.adopts,
+    read.inspectedBytes,
+  );
 }
 
 const COMMITMENTS = [
@@ -1574,7 +1383,17 @@ function main(argv) {
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isDirectRun() {
+  if (!process.argv[1]) return false;
+  const invoked = path.resolve(process.argv[1]);
+  try {
+    return fs.realpathSync(invoked) === SELF_PATH;
+  } catch {
+    return invoked === SELF_PATH;
+  }
+}
+
+if (isDirectRun()) {
   try {
     main(process.argv);
   } catch (error) {

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +34,16 @@ const EXPECTED_PREVIOUS = {
   content_url:
     "https://raw.githubusercontent.com/cambridgetcg/kingdom-standard/3fbc1818f54ac13d0e850e440eb0862f874ea30f/FOUNDATION.md",
 };
+const RETAINED_PREDECESSOR = path.join(
+  "lineage",
+  "kingdom.foundation-0.1",
+  "FOUNDATION.md",
+);
+const MAX_RETAINED_PREDECESSOR_BYTES = 64 * 1024;
+const MAX_GIT_INVENTORY_BYTES = 8 * 1024 * 1024;
+const MAX_GIT_OBJECT_BYTES = 1024 * 1024;
+const GIT_TIMEOUT_MS = 5_000;
+const GIT_SHA1_BYTES = EXPECTED_PREVIOUS.commit.length / 2;
 const REQUIRED_FORBIDDEN_AGGREGATES = [
   "karma_total",
   "points",
@@ -96,35 +106,346 @@ function readPinnedDocument(root, documentName, expectedDigest, label, errors) {
   return document;
 }
 
-function verifyPredecessorFromGit(root, errors) {
-  let previous;
+function readRetainedPredecessor(root, errors) {
+  const retainedPath = path.join(root, RETAINED_PREDECESSOR);
+  let rootPath;
+  let retainedRealPath;
+  let before;
   try {
-    previous = execFileSync(
-      "git",
-      [
-        "-C",
-        root,
-        "show",
-        `${EXPECTED_PREVIOUS.commit}:${EXPECTED_PREVIOUS.document}`,
-      ],
-      {
-        encoding: "utf8",
-        maxBuffer: 1024 * 1024,
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
+    rootPath = fs.realpathSync(root);
+    retainedRealPath = fs.realpathSync(retainedPath);
+    before = fs.lstatSync(retainedPath, { bigint: true });
   } catch (error) {
     errors.push(
-      `retained predecessor commit cannot be read from Git: ${error.message}`,
+      `retained predecessor ${RETAINED_PREDECESSOR} cannot be read: ${error.message}`,
     );
+    return null;
+  }
+  const relative = path.relative(rootPath, retainedRealPath);
+  if (
+    relative === "" ||
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    errors.push(
+      `retained predecessor ${RETAINED_PREDECESSOR} must stay inside the source tree`,
+    );
+    return null;
+  }
+  if (
+    !before.isFile() ||
+    before.size > BigInt(MAX_RETAINED_PREDECESSOR_BYTES)
+  ) {
+    errors.push(
+      `retained predecessor ${RETAINED_PREDECESSOR} must be one regular file no larger than ${MAX_RETAINED_PREDECESSOR_BYTES} bytes`,
+    );
+    return null;
+  }
+
+  let descriptor;
+  let retained;
+  try {
+    const flags =
+      fs.constants.O_RDONLY |
+      (fs.constants.O_NOFOLLOW ?? 0) |
+      (fs.constants.O_NONBLOCK ?? 0);
+    descriptor = fs.openSync(retainedPath, flags);
+    const opened = fs.fstatSync(descriptor, { bigint: true });
+    const current = fs.lstatSync(retainedPath, { bigint: true });
+    const currentRealPath = fs.realpathSync(retainedPath);
+    const currentRelative = path.relative(rootPath, currentRealPath);
+    if (
+      !opened.isFile() ||
+      opened.size > BigInt(MAX_RETAINED_PREDECESSOR_BYTES) ||
+      before.dev !== opened.dev ||
+      before.ino !== opened.ino ||
+      current.dev !== opened.dev ||
+      current.ino !== opened.ino ||
+      currentRelative === "" ||
+      currentRelative === ".." ||
+      currentRelative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(currentRelative)
+    ) {
+      throw new Error("path or file identity changed before it could be read");
+    }
+
+    const size = Number(opened.size);
+    retained = Buffer.alloc(size);
+    let offset = 0;
+    while (offset < size) {
+      const read = fs.readSync(
+        descriptor,
+        retained,
+        offset,
+        size - offset,
+        offset,
+      );
+      if (read === 0) break;
+      offset += read;
+    }
+    const extra = Buffer.alloc(1);
+    const extraBytes = fs.readSync(descriptor, extra, 0, 1, size);
+    const after = fs.fstatSync(descriptor, { bigint: true });
+    const finalPath = fs.lstatSync(retainedPath, { bigint: true });
+    const finalRealPath = fs.realpathSync(retainedPath);
+    const finalRelative = path.relative(rootPath, finalRealPath);
+    if (
+      offset !== size ||
+      extraBytes !== 0 ||
+      opened.dev !== after.dev ||
+      opened.ino !== after.ino ||
+      opened.size !== after.size ||
+      opened.mtimeNs !== after.mtimeNs ||
+      opened.ctimeNs !== after.ctimeNs ||
+      !finalPath.isFile() ||
+      finalPath.dev !== after.dev ||
+      finalPath.ino !== after.ino ||
+      finalRelative === "" ||
+      finalRelative === ".." ||
+      finalRelative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(finalRelative)
+    ) {
+      throw new Error("file changed while it was being read");
+    }
+  } catch (error) {
+    errors.push(
+      `retained predecessor ${RETAINED_PREDECESSOR} cannot be read safely: ${error.message}`,
+    );
+    return null;
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+  }
+
+  const digest = crypto.createHash("sha256").update(retained).digest("hex");
+  if (digest !== EXPECTED_PREVIOUS.document_sha256) {
+    errors.push(
+      `retained predecessor ${RETAINED_PREDECESSOR} does not match its digest`,
+    );
+  }
+  return retained;
+}
+
+function hasLocalGitMetadata(root, errors) {
+  let marker;
+  try {
+    marker = fs.lstatSync(path.join(root, ".git"));
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    errors.push(`local .git marker cannot be inspected: ${error.message}`);
+    return false;
+  }
+  if (marker.isFile() || marker.isDirectory()) return true;
+  errors.push("local .git marker must be a file or directory");
+  return false;
+}
+
+function localGitEnvironment() {
+  const environment = { ...process.env };
+  for (const name of Object.keys(environment)) {
+    if (
+      name === "GIT_DIR" ||
+      name === "GIT_WORK_TREE" ||
+      name === "GIT_COMMON_DIR" ||
+      name === "GIT_INDEX_FILE" ||
+      name === "GIT_OBJECT_DIRECTORY" ||
+      name === "GIT_ALTERNATE_OBJECT_DIRECTORIES" ||
+      name.startsWith("GIT_CONFIG_") ||
+      name.startsWith("GIT_TRACE")
+    ) {
+      delete environment[name];
+    }
+  }
+  environment.GIT_ALLOW_PROTOCOL = "";
+  environment.GIT_CONFIG_NOSYSTEM = "1";
+  environment.GIT_NO_REPLACE_OBJECTS = "1";
+  environment.GIT_OPTIONAL_LOCKS = "0";
+  environment.GIT_TERMINAL_PROMPT = "0";
+  return environment;
+}
+
+function runLocalGit(root, arguments_, maxBuffer) {
+  return spawnSync(
+    "git",
+    ["-c", "protocol.allow=never", "-C", root, ...arguments_],
+    {
+      encoding: null,
+      env: localGitEnvironment(),
+      maxBuffer,
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: GIT_TIMEOUT_MS,
+    },
+  );
+}
+
+function gitCommandFailed(result, label, errors) {
+  if (!result.error && !result.signal && result.status === 0) {
+    return false;
+  }
+  const reason =
+    result.error?.code ??
+    (result.signal ? `signal ${result.signal}` : `exit ${result.status}`);
+  errors.push(`${label} could not be read locally (${reason})`);
+  return true;
+}
+
+function readLocalGitInventory(root, errors) {
+  const result = runLocalGit(
+    root,
+    [
+      "cat-file",
+      "--batch-check=%(objectname) %(objecttype) %(objectsize)",
+      "--batch-all-objects",
+    ],
+    MAX_GIT_INVENTORY_BYTES,
+  );
+  if (gitCommandFailed(result, "local Git object inventory", errors)) {
+    return null;
+  }
+
+  const inventory = new Map();
+  const lines = result.stdout.toString("utf8").split("\n");
+  for (const line of lines) {
+    if (line === "") continue;
+    const match = line.match(
+      /^([0-9a-f]{40}|[0-9a-f]{64}) (blob|commit|tag|tree) ([0-9]+)$/,
+    );
+    if (!match) {
+      errors.push("local Git object inventory returned an invalid record");
+      return null;
+    }
+    const size = Number(match[3]);
+    if (!Number.isSafeInteger(size)) {
+      errors.push("local Git object inventory returned an invalid object size");
+      return null;
+    }
+    inventory.set(match[1], { type: match[2], size });
+  }
+  return inventory;
+}
+
+function readKnownLocalGitObject(root, objectId, type, size, errors) {
+  if (size > MAX_GIT_OBJECT_BYTES) {
+    errors.push(`local Git ${type} object exceeds its read bound`);
+    return null;
+  }
+  const result = runLocalGit(
+    root,
+    ["cat-file", type, objectId],
+    Math.max(size + 1024, 64 * 1024),
+  );
+  if (gitCommandFailed(result, `local Git ${type} object`, errors)) {
+    return null;
+  }
+  if (result.stdout.length !== size) {
+    errors.push(`local Git ${type} object changed during its bounded read`);
+    return null;
+  }
+  return result.stdout;
+}
+
+function findRootTreeEntry(tree, documentName, errors) {
+  let offset = 0;
+  while (offset < tree.length) {
+    const space = tree.indexOf(0x20, offset);
+    const nul = space === -1 ? -1 : tree.indexOf(0, space + 1);
+    const objectStart = nul + 1;
+    const objectEnd = objectStart + GIT_SHA1_BYTES;
+    if (
+      space === -1 ||
+      nul === -1 ||
+      objectStart <= 0 ||
+      objectEnd > tree.length
+    ) {
+      errors.push("local Git root tree has an invalid record");
+      return null;
+    }
+    const mode = tree.subarray(offset, space).toString("ascii");
+    const name = tree.subarray(space + 1, nul).toString("utf8");
+    const objectId = tree.subarray(objectStart, objectEnd).toString("hex");
+    if (name === documentName) return { mode, objectId };
+    offset = objectEnd;
+  }
+  errors.push(`local Git predecessor has no root ${documentName}`);
+  return null;
+}
+
+function verifyPredecessor(root, errors, verifyGitPredecessor) {
+  const retained = readRetainedPredecessor(root, errors);
+  if (!verifyGitPredecessor || !hasLocalGitMetadata(root, errors)) return;
+
+  const inventory = readLocalGitInventory(root, errors);
+  if (!inventory) return;
+  const commitRecord = inventory.get(EXPECTED_PREVIOUS.commit);
+  if (!commitRecord) return;
+  if (commitRecord.type !== "commit") {
+    errors.push("local Git predecessor id is not a commit");
     return;
   }
+  const commit = readKnownLocalGitObject(
+    root,
+    EXPECTED_PREVIOUS.commit,
+    "commit",
+    commitRecord.size,
+    errors,
+  );
+  if (!commit) return;
+  const treeMatch = commit
+    .toString("utf8")
+    .match(/^tree ([0-9a-f]{40})$/m);
+  if (!treeMatch) {
+    errors.push("local Git predecessor commit has no SHA-1 root tree");
+    return;
+  }
+  const treeRecord = inventory.get(treeMatch[1]);
+  if (!treeRecord) return;
+  if (treeRecord.type !== "tree") {
+    errors.push("local Git predecessor root is not a tree");
+    return;
+  }
+  const tree = readKnownLocalGitObject(
+    root,
+    treeMatch[1],
+    "tree",
+    treeRecord.size,
+    errors,
+  );
+  if (!tree) return;
+  const entry = findRootTreeEntry(
+    tree,
+    EXPECTED_PREVIOUS.document,
+    errors,
+  );
+  if (!entry) return;
+  if (entry.mode !== "100644" && entry.mode !== "100755") {
+    errors.push("local Git predecessor document is not a regular file");
+    return;
+  }
+  const blobRecord = inventory.get(entry.objectId);
+  if (!blobRecord) return;
+  if (blobRecord.type !== "blob") {
+    errors.push("local Git predecessor document is not a blob");
+    return;
+  }
+  const previous = readKnownLocalGitObject(
+    root,
+    entry.objectId,
+    "blob",
+    blobRecord.size,
+    errors,
+  );
+  if (!previous) return;
   const digest = crypto
     .createHash("sha256")
-    .update(previous, "utf8")
+    .update(previous)
     .digest("hex");
   if (digest !== EXPECTED_PREVIOUS.document_sha256) {
     errors.push("retained predecessor Git document does not match its digest");
+  }
+  if (retained && !previous.equals(retained)) {
+    errors.push(
+      "retained predecessor file and local Git predecessor are not the same bytes",
+    );
   }
 }
 
@@ -176,7 +497,7 @@ export function verifyFoundation(
   ) {
     errors.push("supersedes must retain the exact kingdom.foundation/0.1 receipt");
   }
-  if (verifyGitPredecessor) verifyPredecessorFromGit(root, errors);
+  verifyPredecessor(root, errors, verifyGitPredecessor);
 
   if (
     index.amendment_receipt?.document !== "AMENDMENT-0.2.md" ||
@@ -372,10 +693,24 @@ function main() {
     return;
   }
   process.stdout.write(
-    `foundation: ${EXPECTED_ID} and ${EXPECTED_STANDARD_ID} receipts, Git predecessor, boundaries, and document digests agree\n`,
+    `foundation: ${EXPECTED_ID} and ${EXPECTED_STANDARD_ID} receipts, retained predecessor, boundaries, and document digests agree\n`,
   );
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isDirectRun() {
+  if (!process.argv[1]) return false;
+  const invoked = path.resolve(process.argv[1]);
+  const modulePath = path.resolve(fileURLToPath(import.meta.url));
+  try {
+    return (
+      fs.realpathSync(invoked) ===
+      fs.realpathSync(modulePath)
+    );
+  } catch {
+    return invoked === modulePath;
+  }
+}
+
+if (isDirectRun()) {
   main();
 }

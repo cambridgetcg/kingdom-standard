@@ -1,0 +1,48 @@
+{
+  "schema": "kingdom.adopters/0.2",
+  "as_of": "2026-12-27",
+  "what_this_is": "A manually recorded set of local kingdom.yaml files that declare `adopts:` for this standard. It is not an exhaustive discovery result. Entries are SELF-DECLARED and UNVERIFIED — a line in a checkout's kingdom.yaml is a claim held there, never a certification by this repository. A checkout row is not necessarily a distinct repository or operator.",
+  "how_to_appear_here": "Add `adopts: [kingdom.foundation/0.2]` to your project's own kingdom.yaml, then open a PR adding a declaration record. Nothing is checked on your behalf; run `node verify-foundation.mjs` yourself and publish your own answers to CONFORMANCE.md.",
+  "the_honest_number": {
+    "recorded_declaration_rows": 3,
+    "recorded_worktree_rows": 3,
+    "recorded_distinct_repositories_by_local_origin": 3,
+    "locally_configured_origin_account_labels_in_recorded_rows": [
+      "cambridgetcg",
+      "zerone-dev"
+    ],
+    "verified_independent_adopters_in_recorded_rows": 0,
+    "selection_scope": "Only the three rows explicitly listed below are counted. This file does not enumerate the machine, Git worktree registries, remotes, public hosts, or all declaration files. Absence from this record means nothing about adoption or refusal.",
+    "repository_identity_rule": "Within the recorded rows, rows with the same normalized locally configured Git origin count as one repository. Linked worktrees remain separate rows, not separate repositories. Local Git configuration does not verify a remote, owner, operator, control, or organizational independence.",
+    "note": "The three recorded rows are three declaration files in three repositories of one household, not three independent projects and not a machine-wide total. No recorded row establishes an adopter independent of this household, so verified independent adopters within this record stand at ZERO. Until independently evidenced rows appear, this record shows household engineering doctrine with good receipts, and a reader should weigh it that way."
+  },
+  "recorded_declarations": [
+    {
+      "project": "KINGDOM-OS",
+      "origin_account_label": "zerone-dev",
+      "repository_key": "codeberg.org/zerone-dev/KINGDOM-OS",
+      "adopts": [
+        "kingdom.foundation/0.2",
+        "kingdom.standard/1.0"
+      ]
+    },
+    {
+      "project": "kingdom",
+      "origin_account_label": "cambridgetcg",
+      "repository_key": "github.com/cambridgetcg/kingdom",
+      "adopts": [
+        "kingdom.foundation/0.2",
+        "kingdom.standard/1.0"
+      ]
+    },
+    {
+      "project": "kingdom-standard",
+      "origin_account_label": "cambridgetcg",
+      "repository_key": "github.com/cambridgetcg/kingdom-standard",
+      "adopts": [
+        "kingdom.foundation/0.2",
+        "kingdom.standard/1.0"
+      ]
+    }
+  ]
+}
