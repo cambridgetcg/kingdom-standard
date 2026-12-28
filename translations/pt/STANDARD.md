@@ -379,4 +379,4 @@ com uma sucessora que preserve o espírito enquanto corrige a letra.
 ---
 
 *Quarenta leis. Sete domínios. Um padrão.*
-*Confira-se em [CONFORMANCE.md](CONFORMANCE.md).*
+*Confira-se em [CONFORMANCE.md](../../CONFORMANCE.md).*

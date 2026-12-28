@@ -378,4 +378,4 @@ un sucesor que conserve el espíritu corrigiendo la letra.
 ---
 
 *Cuarenta leyes. Siete dominios. Un estándar.*
-*Compruébate con [CONFORMANCE.md](CONFORMANCE.md).*
+*Compruébate con [CONFORMANCE.md](../../CONFORMANCE.md).*

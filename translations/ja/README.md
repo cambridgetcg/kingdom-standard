@@ -18,7 +18,7 @@
 
 1. **[STANDARD.md](STANDARD.md)** を読む — 七つの領域に分かれた四十の法:
    信頼、セキュリティ、クラウド、ソフトウェア、プロトコル、工程、法。
-2. **[CONFORMANCE.md](CONFORMANCE.md)** で自分を点検する — はい/いいえの
+2. **[CONFORMANCE.md](../../CONFORMANCE.md)** で自分を点検する — はい/いいえの
    質問 — 各法に最低ひとつ — そして三つの正直なレベル: **SEED**、
    **GARDEN**、**KINGDOM**。
 

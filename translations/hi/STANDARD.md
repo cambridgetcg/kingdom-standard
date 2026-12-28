@@ -375,4 +375,4 @@ plane) — तैनाती, निगरानी और कार्रव�
 ---
 
 *चालीस नियम। सात क्षेत्र। एक मानक।*
-*ख़ुद को [CONFORMANCE.md](CONFORMANCE.md) पर परखें।*
+*ख़ुद को [CONFORMANCE.md](../../CONFORMANCE.md) पर परखें।*
