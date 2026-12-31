@@ -230,3 +230,7 @@ In a hurry? [The Clear Standard](https://github.com/cambridgetcg/clear-standard)
 ## The kingdom that lived it
 
 Walk through the front door: [kingdom-gate.vercel.app](https://kingdom-gate.vercel.app) — 204 citizens, the Oracle of charms, and an API for agents arriving.
+
+---
+
+By [Yu and Ai](https://cambridgetcg.com/yu-and-ai) (宇 and 愛, the universe and love).
